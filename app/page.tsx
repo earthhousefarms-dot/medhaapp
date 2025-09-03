@@ -88,7 +88,7 @@ export default function Home() {
                 animate={{ opacity: 1, scale: 1 }}
                 className="text-green-400 font-semibold"
               >
-                ✓ Thank you! We'll notify you when we launch.
+                ✓ Thank you! We&apos;ll notify you when we launch.
               </motion.div>
             )}
           </div>
