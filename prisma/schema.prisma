@@ -1,0 +1,256 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User model for Medhabees (community members)
+model User {
+  id              String           @id @default(cuid())
+  email           String           @unique
+  username        String           @unique
+  password        String
+  name            String
+  bio             String?
+  avatar          String?
+  country         String?
+  city            String?
+  iqScore         Int?
+  iqPercentile    Float?
+  membershipLevel String           @default("basic") // basic, verified, premium
+  joinedAt        DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  emailVerified   Boolean          @default(false)
+  verificationToken String?
+  
+  // Relations
+  testAttempts    TestAttempt[]
+  projects        Project[]
+  questions       Question[]
+  answers         Answer[]
+  comments        Comment[]
+  competitions    CompetitionEntry[]
+  following       Follow[]         @relation("follower")
+  followers       Follow[]         @relation("following")
+  notifications   Notification[]
+  badges          UserBadge[]
+  votes           Vote[]
+}
+
+// IQ Test Questions Bank
+model TestQuestion {
+  id              String           @id @default(cuid())
+  category        String           // spatial, logical, verbal, mathematical, pattern
+  difficulty      String           // easy, medium, hard, extreme
+  questionType    String           // multiple_choice, pattern_completion, sequence
+  question        String
+  imageUrl        String?
+  options         String           // JSON array of options
+  correctAnswer   String
+  explanation     String?
+  timeLimit       Int              @default(60) // seconds
+  points          Int              @default(10)
+  createdAt       DateTime         @default(now())
+}
+
+// IQ Test Attempts
+model TestAttempt {
+  id              String           @id @default(cuid())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id])
+  testType        String           // quick, full, practice
+  score           Int
+  percentile      Float?
+  timeSpent       Int              // seconds
+  answers         String           // JSON of answers
+  completedAt     DateTime         @default(now())
+}
+
+// Community Projects
+model Project {
+  id              String           @id @default(cuid())
+  title           String
+  description     String
+  category        String           // research, creative, technical, social
+  status          String           @default("open") // open, in_progress, completed
+  difficulty      String
+  imageUrl        String?
+  githubUrl       String?
+  demoUrl         String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  creatorId       String
+  creator         User             @relation(fields: [creatorId], references: [id])
+  
+  // Relations
+  collaborators   ProjectCollaborator[]
+  comments        Comment[]
+  votes           Vote[]
+}
+
+// Project Collaborators
+model ProjectCollaborator {
+  id              String           @id @default(cuid())
+  projectId       String
+  project         Project          @relation(fields: [projectId], references: [id])
+  userId          String
+  role            String           // lead, contributor, mentor
+  joinedAt        DateTime         @default(now())
+}
+
+// Lateral Thinking Questions
+model Question {
+  id              String           @id @default(cuid())
+  title           String
+  content         String
+  category        String           // lateral, logic, riddle, paradox, creative
+  difficulty      String
+  imageUrl        String?
+  hint1           String?
+  hint2           String?
+  solution        String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  authorId        String
+  author          User             @relation(fields: [authorId], references: [id])
+  
+  // Relations
+  answers         Answer[]
+  comments        Comment[]
+  votes           Vote[]
+}
+
+// Answers to Questions
+model Answer {
+  id              String           @id @default(cuid())
+  content         String
+  isCorrect       Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  questionId      String
+  question        Question         @relation(fields: [questionId], references: [id])
+  authorId        String
+  author          User             @relation(fields: [authorId], references: [id])
+  
+  // Relations
+  comments        Comment[]
+  votes           Vote[]
+}
+
+// Competitions
+model Competition {
+  id              String           @id @default(cuid())
+  title           String
+  description     String
+  type            String           // weekly, monthly, special
+  category        String           // math, logic, creative, mixed
+  startDate       DateTime
+  endDate         DateTime
+  prize           String?
+  rules           String
+  maxParticipants Int?
+  status          String           @default("upcoming") // upcoming, active, completed
+  createdAt       DateTime         @default(now())
+  
+  // Relations
+  entries         CompetitionEntry[]
+}
+
+// Competition Entries  
+model CompetitionEntry {
+  id              String           @id @default(cuid())
+  competitionId   String
+  competition     Competition      @relation(fields: [competitionId], references: [id])
+  userId          String
+  user            User             @relation(fields: [userId], references: [id])
+  submission      String           // JSON or text of submission
+  score           Float?
+  rank            Int?
+  feedback        String?
+  submittedAt     DateTime         @default(now())
+}
+
+// Comments (for projects, questions, answers)
+model Comment {
+  id              String           @id @default(cuid())
+  content         String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  authorId        String
+  author          User             @relation(fields: [authorId], references: [id])
+  
+  // Polymorphic relations
+  projectId       String?
+  project         Project?         @relation(fields: [projectId], references: [id])
+  questionId      String?
+  question        Question?        @relation(fields: [questionId], references: [id])
+  answerId        String?
+  answer          Answer?          @relation(fields: [answerId], references: [id])
+  
+  // Relations
+  votes           Vote[]
+}
+
+// Voting system
+model Vote {
+  id              String           @id @default(cuid())
+  value           Int              // 1 for upvote, -1 for downvote
+  createdAt       DateTime         @default(now())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id])
+  
+  // Polymorphic relations
+  projectId       String?
+  project         Project?         @relation(fields: [projectId], references: [id])
+  questionId      String?
+  question        Question?        @relation(fields: [questionId], references: [id])
+  answerId        String?
+  answer          Answer?          @relation(fields: [answerId], references: [id])
+  commentId       String?
+  comment         Comment?         @relation(fields: [commentId], references: [id])
+  
+  @@unique([userId, projectId])
+  @@unique([userId, questionId])
+  @@unique([userId, answerId])
+  @@unique([userId, commentId])
+}
+
+// Follow system
+model Follow {
+  id              String           @id @default(cuid())
+  followerId      String
+  follower        User             @relation("follower", fields: [followerId], references: [id])
+  followingId     String
+  following       User             @relation("following", fields: [followingId], references: [id])
+  createdAt       DateTime         @default(now())
+  
+  @@unique([followerId, followingId])
+}
+
+// Notifications
+model Notification {
+  id              String           @id @default(cuid())
+  type            String           // follow, comment, answer, achievement, competition
+  message         String
+  data            String?          // JSON additional data
+  read            Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id])
+}
+
+// User Badges (many-to-many)
+model UserBadge {
+  id              String           @id @default(cuid())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id])
+  badgeName       String
+  badgeIcon       String
+  earnedAt        DateTime         @default(now())
+}
